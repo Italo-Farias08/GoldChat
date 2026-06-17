@@ -1,4 +1,3 @@
-
 const express = require('express');
 const path = require('path');
 
@@ -223,6 +222,75 @@ const copys = {
   },
 };
 
+// ── CSS responsivo injetado em TODOS os sites gerados ───────
+// Cada template foi desenhado pra desktop (grids de 2/3/4 colunas,
+// títulos de 4-5.5rem, paddings de 4-8rem). Sem isso, no celular
+// as colunas ficam espremidas, o texto vaza da tela e o layout
+// "quebra". Esse bloco é anexado no final do <style> de cada
+// página gerada e sobrescreve (com !important, quando preciso)
+// as regras originais só abaixo de 640px de largura.
+const RESPONSIVE_CSS = `
+@media (max-width: 640px) {
+  html, body { overflow-x: hidden !important; max-width: 100vw; }
+
+  /* Qualquer grid de várias colunas (hero dividido, planos, features,
+     stats, cards, menu...) vira coluna única no celular */
+  * { grid-template-columns: 1fr !important; }
+
+  /* Containers flex que normalmente ficam em linha (nav, botões em
+     grupo) passam a quebrar linha em vez de espremer ou vazar */
+  nav, nav ul, .btns, [class*="btns"], [class*="nav-r"] {
+    flex-wrap: wrap !important;
+  }
+  nav {
+    padding: 1rem 1.25rem !important;
+    gap: 0.75rem !important;
+  }
+  nav ul {
+    gap: 1rem !important;
+    width: 100%;
+  }
+
+  /* Estrutura principal: nav/section/footer são os blocos usados
+     em TODOS os templates pra hero, cardápio, planos, features etc.
+     Reduzimos o padding lateral gigante (4rem/8rem) pra caber na tela */
+  section, footer {
+    padding: 2.5rem 1.25rem !important;
+  }
+  /* Sub-blocos internos do hero (hero-text, hero-side, hero-lado,
+     hero-img, hero-emoji, topo, sobre...) também tem padding grande */
+  [class*="hero"], .topo, .sobre, .topo-direita {
+    padding: 2rem 1.25rem !important;
+    text-align: left !important;
+    min-height: auto !important;
+  }
+
+  /* Títulos gigantes (até 5.5rem) ficam ilegíveis e vazam da tela */
+  h1 { font-size: clamp(1.9rem, 9vw, 2.6rem) !important; line-height: 1.2 !important; }
+  h2 { font-size: clamp(1.4rem, 7vw, 1.9rem) !important; line-height: 1.25 !important; }
+  p  { font-size: 0.95rem !important; }
+
+  /* Blocos decorativos só com emoji gigante (8-12rem) ocupam a tela
+     inteira no celular — reduzimos e tiram o protagonismo visual */
+  [class*="emoji"], [class*="hero-img"], [class*="hero-side"],
+  [class*="hero-lado"] {
+    font-size: 3.5rem !important;
+    padding: 1.5rem !important;
+    min-height: auto !important;
+  }
+
+  /* Qualquer mídia respeita a largura da tela */
+  img, iframe, svg, video { max-width: 100% !important; }
+
+  /* Botões e badges ocupam a largura total em vez de ficar
+     espremidos um do lado do outro */
+  a[class*="btn"], button[class*="btn"] {
+    width: 100%;
+    text-align: center;
+  }
+}
+`;
+
 function gerarSite(descricao) {
   const d = descricao.toLowerCase();
   const tipo = detectarTipo(d);
@@ -231,7 +299,14 @@ function gerarSite(descricao) {
   const nome = extrairNome(descricao, tipo);
   const copy = copys[tipo];
   const variante = Math.floor(Math.random() * 3); // 0, 1 ou 2
-  return { html: templates[tipo](nome, cores, copy, variante) };
+  const htmlGerado = templates[tipo](nome, cores, copy, variante);
+  return { html: injetarResponsivo(htmlGerado) };
+}
+
+// Insere o CSS responsivo bem antes do </style> de cada página gerada,
+// sem precisar editar cada um dos +30 templates individualmente.
+function injetarResponsivo(html) {
+  return html.replace('</style>', RESPONSIVE_CSS + '</style>');
 }
 
 function detectarTipo(d) {
